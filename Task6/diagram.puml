@@ -1,0 +1,47 @@
+@startuml Task6_index_update_architecture
+
+!include C4_Component.puml
+
+top to bottom direction
+
+title Компонентная диаграмма: автоматическое обновление векторного индекса — QuantumForge RAG-бот
+
+LAYOUT_WITH_LEGEND()
+
+Component_Ext(source, "incoming_docs/", "локальная папка", "Симулированный источник новых документов\n(в проде — S3-бакет / Git-репозиторий wiki-экспорта / Confluence API)")
+
+Boundary(job, "Job Pod: update_index.py", $type="container", $descr="Kubernetes CronJob rag-index-updater\nschedule: '0 6 * * *', concurrencyPolicy=Forbid, backoffLimit=2") {
+  Component(scan, "1. Сканирование", "Python, sha256", "Сравнивает хеши файлов с manifest.json,\nнаходит новые/изменённые документы")
+  Component(chunk, "2. Чанкинг", "RecursiveCharacterTextSplitter", "Разбивает изменившиеся документы на чанки")
+  Component(embed, "3. Эмбеддинги", "Qwen3-Embedding-0.6B", "Генерирует векторные представления чанков")
+  Component(upsert, "4. Upsert", "Python, langchain-chroma", "Добавляет новые чанки / удаляет устаревшие\nпо метаданным source")
+
+  Rel_D(scan, chunk, "новые/изменённые файлы")
+  Rel_D(chunk, embed, "чанки")
+  Rel_D(embed, upsert, "векторы + метаданные")
+}
+
+ComponentDb_Ext(chroma, "ChromaDB", "PersistentVolumeClaim\nchroma-index-pvc", "Task3/index/ + manifest.json")
+ComponentDb_Ext(hfcache, "HF cache", "PersistentVolumeClaim\nhf-cache-pvc", "Кеш весов моделей —\nне скачивать заново при каждом запуске")
+
+Component_Ext(logtxt, "update.log", "файл, stdout + volume", "Человекочитаемый лог:\n«index updated at ..., N files, 0 errors»")
+Component_Ext(logjson, "update.jsonl", "файл, volume", "Структурированный лог для аналитики (Task7)")
+
+Component_Ext(bot, "RAG-бот", "Kubernetes Deployment, Task4", "Читает тот же индекс через similarity_search()")
+
+Rel(source, scan, "новые/изменённые .md")
+Rel(upsert, chroma, "add_texts() / delete()")
+Rel(upsert, logtxt, "append")
+Rel(upsert, logjson, "append")
+Rel_U(hfcache, embed, "кеш весов модели")
+Rel(chroma, bot, "similarity_search()\n(тот же индекс, что обновил CronJob)")
+
+note right of scan
+  При ошибке: backoffLimit=2,
+  restartPolicy=OnFailure —
+  под перезапускается,
+  затем Job помечается Failed
+  (видно в kubectl get jobs)
+end note
+
+@enduml

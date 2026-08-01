@@ -1,0 +1,20 @@
+# Требование к ресурсам: выделите Docker Desktop минимум 12-16 ГБ RAM
+# (Settings → Resources → Memory) — дефолтных 8 ГБ недостаточно для
+# одновременной загрузки LLM (Qwen3-4B в bfloat16, ~8 ГБ весов) и
+# эмбеддинг-модели в памяти контейнера.
+services:
+  rag-bot:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - chroma_index:/app/Task3/index
+      # Кеш весов моделей — переиспользуем то, что уже скачано на хосте,
+      # чтобы не тянуть заново ~9 ГБ (LLM + эмбеддинги) при каждой пересборке.
+      # docker compose не раскрывает "~", поэтому используем $HOME явно.
+      - ${HOME}/.cache/huggingface:/root/.cache/huggingface
+    environment:
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+
+volumes:
+  chroma_index:
