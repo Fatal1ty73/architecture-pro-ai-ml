@@ -1,0 +1,50 @@
+# Задание 6: периодический запуск update_index.py в Kubernetes.
+# Расписание "0 6 * * *" — каждый день в 06:00 (UTC кластера).
+# concurrencyPolicy=Forbid — не запускать новый цикл, пока предыдущий не завершился.
+# backoffLimit=2 + restartPolicy=OnFailure — при ошибке под перезапускается до 2 раз,
+# затем Job помечается Failed, что видно в `kubectl get jobs` и логах.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: rag-index-updater
+  labels:
+    app: rag-bot
+spec:
+  schedule: "0 6 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        metadata:
+          labels:
+            app: rag-bot
+            component: index-updater
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: update-index
+              image: quantumforge/rag-bot:latest
+              imagePullPolicy: IfNotPresent
+              command: ["python", "/app/Task6/update_index.py"]
+              volumeMounts:
+                - name: chroma-index
+                  mountPath: /app/Task3/index
+                - name: hf-cache
+                  mountPath: /root/.cache/huggingface
+              resources:
+                requests:
+                  cpu: "500m"
+                  memory: "1Gi"
+                limits:
+                  cpu: "2"
+                  memory: "4Gi"
+          volumes:
+            - name: chroma-index
+              persistentVolumeClaim:
+                claimName: chroma-index-pvc
+            - name: hf-cache
+              persistentVolumeClaim:
+                claimName: hf-cache-pvc

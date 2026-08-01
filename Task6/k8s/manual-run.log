@@ -1,0 +1,36 @@
+=== kubectl get cronjob,jobs,pvc ===
+NAME                              SCHEDULE    TIMEZONE   SUSPEND   ACTIVE   LAST SCHEDULE   AGE
+cronjob.batch/rag-index-updater   0 6 * * *   <none>     False     0        <none>          5m41s
+
+NAME                                STATUS     COMPLETIONS   DURATION   AGE
+job.batch/manual-verification-run   Complete   1/1           17s        116s
+job.batch/rag-index-bootstrap       Complete   1/1           2m30s      5m34s
+
+NAME                                     STATUS   VOLUME                                     CAPACITY   ACCESS MODES   STORAGECLASS   VOLUMEATTRIBUTESCLASS   AGE
+persistentvolumeclaim/chroma-index-pvc   Bound    pvc-bc740895-1262-4ced-9328-500c9682529e   1Gi        RWO            standard       <unset>                 5m41s
+persistentvolumeclaim/hf-cache-pvc       Bound    pvc-04bda76a-38e2-4686-a066-fda44aa4e9b9   15Gi       RWO            standard       <unset>                 5m41s
+
+=== kubectl logs job/rag-index-bootstrap ===
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Модель эмбеддингов: Qwen/Qwen3-Embedding-0.6B
+Источник документов: /app/Task2/knowledge_base
+Документов: 36, чанков после разбиения: 38
+Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]Loading weights: 100%|██████████| 310/310 [00:00<00:00, 14306.37it/s]
+Индекс построен за 143.5 сек. Всего чанков в индексе: 38
+Индекс сохранён в: /app/Task3/index
+
+=== kubectl logs job/manual-verification-run (simulates scheduled CronJob run) ===
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/310 [00:00<?, ?it/s]Loading weights: 100%|██████████| 310/310 [00:00<00:00, 17118.71it/s]
+index updated at 2026-07-30, 2 files added, 0 errors
+{
+  "started_at": "2026-07-30T12:39:14.182574+00:00",
+  "finished_at": "2026-07-30T12:39:23.797991+00:00",
+  "elapsed_sec": 9.61,
+  "files_scanned": 2,
+  "files_added": 2,
+  "files_updated": 0,
+  "chunks_added": 2,
+  "index_size_chunks": 40,
+  "errors": []
+}
